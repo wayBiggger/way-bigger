@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Optional, Dict, Any
-import docker
 import tempfile
 import os
 import subprocess
@@ -16,8 +15,10 @@ router = APIRouter()
 
 # Initialize Docker client
 try:
+    import docker
     docker_client = docker.from_env()
 except Exception:
+    docker = None
     docker_client = None
 
 # Supported languages and their configurations

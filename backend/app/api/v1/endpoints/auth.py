@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Request
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Form
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from datetime import timedelta, datetime
 from typing import Optional, Dict
@@ -96,19 +96,23 @@ def clear_failed_attempts(email: str):
         del login_attempts[email]
 
 @router.post("/login", response_model=dict)
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+async def login(
+    username: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db)
+):
     """User login endpoint"""
     try:
         # Check rate limiting
-        if not check_rate_limit(form_data.username):
+        if not check_rate_limit(username):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Too many failed login attempts. Please try again later.",
                 headers={"Retry-After": str(LOCKOUT_DURATION)},
             )
-        
-        user = db.query(User).filter(User.email == form_data.username).first()
-        if not user or not verify_password(form_data.password, user.hashed_password):
+
+        user = db.query(User).filter(User.email == username).first()
+        if not user or not verify_password(password, user.hashed_password):
             # Record failed attempt
             record_failed_attempt(form_data.username)
             raise HTTPException(
@@ -118,7 +122,7 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
             )
         
         # Clear failed attempts on successful login
-        clear_failed_attempts(form_data.username)
+        clear_failed_attempts(username)
         
         access_token_expires = timedelta(minutes=settings.access_token_expire_minutes)
         access_token = create_access_token(
