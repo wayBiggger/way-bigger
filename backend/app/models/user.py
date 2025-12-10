@@ -4,6 +4,7 @@ from sqlalchemy.sql import func
 import enum
 import uuid
 from ..core.database import Base
+from sqlalchemy.dialects.postgresql import ENUM as PGEnum
 
 
 class UserRole(str, enum.Enum):
@@ -20,7 +21,8 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     full_name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=True)  # Nullable for OAuth users
-    role = Column(Enum(UserRole), default=UserRole.STUDENT)
+    role_enum = PGEnum('STUDENT', 'MENTOR', 'ADMIN', name='userrole', create_type=False)
+    role = Column(role_enum, nullable=False)   
     bio = Column(Text, nullable=True)
     avatar_url = Column(String, nullable=True)
     timezone = Column(String, default="UTC")
@@ -47,3 +49,11 @@ class User(Base):
     newsletter_subscriptions = relationship("NewsletterSubscription", back_populates="user")
     newsletter_likes = relationship("NewsletterLike", back_populates="user")
     newsletter_comments = relationship("NewsletterComment", back_populates="user")
+
+@property
+def metadata(self):
+    return self.metadata_json
+
+@metadata.setter
+def metadata(self, value):
+    self.metadata_json = value

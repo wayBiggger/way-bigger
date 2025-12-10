@@ -1,11 +1,25 @@
 from sqlalchemy import Column, String, Integer, Boolean, DateTime, Text, JSON, ForeignKey, Enum, Float
 from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, ENUM as PG_ENUM
 from datetime import datetime
 import uuid
 import enum
 
 from ..core.database import Base
+
+# PostgreSQL ENUM types with create_type=False to prevent duplicate creation
+projectrole = PG_ENUM(
+    "LEADER", "FRONTEND_DEVELOPER", "BACKEND_DEVELOPER", "UI_UX_DESIGNER",
+    "DATA_SCIENTIST", "DEVOPS_ENGINEER", "CONTRIBUTOR",
+    name="projectrole",
+    create_type=False
+)
+
+participantstatus = PG_ENUM(
+    "ONLINE", "AWAY", "BUSY", "OFFLINE",
+    name="participantstatus",
+    create_type=False
+)
 
 class ProjectRole(enum.Enum):
     LEADER = "leader"
@@ -71,13 +85,13 @@ class ProjectParticipant(Base):
     user_id = Column(String, nullable=False, index=True)
     
     # Role and permissions
-    role = Column(Enum(ProjectRole), nullable=False, default=ProjectRole.CONTRIBUTOR)
+    role = Column(projectrole, nullable=False, default=ProjectRole.CONTRIBUTOR)
     permissions = Column(JSON, default=list)  # List of ProjectPermission enums
-    
+
     # Participation details
     joined_at = Column(DateTime, default=datetime.utcnow)
     last_active = Column(DateTime, default=datetime.utcnow)
-    status = Column(Enum(ParticipantStatus), default=ParticipantStatus.OFFLINE)
+    status = Column(participantstatus, default=ParticipantStatus.OFFLINE)
     
     # Contribution tracking
     lines_contributed = Column(Integer, default=0)
@@ -212,7 +226,7 @@ class TeamInvitation(Base):
     invited_by = Column(String, nullable=False)
     
     # Invitation details
-    role = Column(Enum(ProjectRole), nullable=False, default=ProjectRole.CONTRIBUTOR)
+    role = Column(projectrole, nullable=False, default=ProjectRole.CONTRIBUTOR)
     message = Column(Text, nullable=True)
     
     # Status

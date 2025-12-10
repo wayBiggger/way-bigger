@@ -28,7 +28,7 @@ class FlowAsset(Base):
     contract_name = Column(String, nullable=True)
     contract_address = Column(String, nullable=True)
     token_id = Column(String, nullable=True)
-    metadata = Column(JSON, nullable=True)
+    metadata_json = Column(JSON, nullable=True)
     preview_image = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
