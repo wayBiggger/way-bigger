@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -20,7 +21,27 @@ app = FastAPI(
 # Dev-friendly: auto-create tables on startup (safe for local/docker dev; use migrations in prod)
 @app.on_event("startup")
 def create_database_tables() -> None:
-    Base.metadata.create_all(bind=engine)
+    # Only run create_all in local dev environments, never in production or Docker containers
+    def is_local_dev() -> bool:
+        """Check if we're running in a local development environment"""
+        # Check for explicit override
+        if os.environ.get("FORCE_CREATE_ALL") == "true":
+            return True
+        # Never run in Docker containers
+        if os.path.exists("/.dockerenv") or os.environ.get("RUNNING_IN_DOCKER"):
+            return False
+        # Only run if debug is True
+        return getattr(settings, "debug", False)
+
+    if is_local_dev():
+        import logging
+        logger = logging.getLogger(__name__)
+        try:
+            Base.metadata.create_all(bind=engine)
+            logger.info("[dev] Ran Base.metadata.create_all for quick local DB bootstrapping")
+        except Exception as e:
+            logger.error(f"create_all failed: {e}")
+            raise
 
 # Security middleware (order matters - add in reverse order)
 app.add_middleware(LoggingMiddleware)
@@ -36,7 +57,10 @@ app.add_middleware(
 
 # CORS middleware
 # Expand CORS for common local dev hosts and allow-all when debug is true
-allowed_origins = [
+# Allow all origins in development, restrict in production
+allowed_origins = ["*"] if settings.debug else [
+    "https://waybigger.com",
+    "https://www.waybigger.com",
     "http://localhost:3000",
     "http://localhost:3001",
     "http://localhost:3002",
